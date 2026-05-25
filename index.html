@@ -1,0 +1,566 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ALICE — Pharmacy Workflow Intelligence Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+  <style>
+    :root {
+      --primary: #1e40af;
+      --primary-light: #dbeafe;
+      --accent: #0ea5e9;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --success: #16a34a;
+      --bg: #f0f4f8;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+    .badge-critical { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .badge-high { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+    .badge-normal { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .badge-pending { background: #e0e7ff; color: #3730a3; border: 1px solid #a5b4fc; }
+    .stat-card { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+    .stat-card:hover { transform: translateY(-2px); box-shadow: 0 8px 25px -5px rgba(0,0,0,0.12); }
+    .queue-row { transition: background 0.15s ease; }
+    .queue-row:hover { background: #f8fafc; }
+    .pulse-dot { animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+    .stagger { opacity: 0; transform: translateY(10px); animation: fadeUp 0.4s ease forwards; }
+    .stagger:nth-child(1) { animation-delay: 0.05s; }
+    .stagger:nth-child(2) { animation-delay: 0.10s; }
+    .stagger:nth-child(3) { animation-delay: 0.15s; }
+    .stagger:nth-child(4) { animation-delay: 0.20s; }
+    .stagger:nth-child(5) { animation-delay: 0.25s; }
+    .stagger:nth-child(6) { animation-delay: 0.30s; }
+    @keyframes fadeUp { to { opacity: 1; transform: translateY(0); } }
+    .alert-banner { animation: slideIn 0.4s ease; }
+    @keyframes slideIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+    .tab-active { background: var(--primary); color: white; }
+    .tab-inactive { background: white; color: var(--muted); }
+    .tab-inactive:hover { background: var(--primary-light); color: var(--primary); }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    .nav-divider { width: 1px; height: 36px; background: rgba(255,255,255,0.2); }
+  </style>
+</head>
+<body class="min-h-screen">
+
+
+  <!-- ═══════════════════════════════════════════════════════════
+       TOP NAV — ALICE logo left · ODHAi logo right
+  ════════════════════════════════════════════════════════════ -->
+  <nav class="bg-[#1e3a6e] text-white px-5 py-0 flex items-center justify-between shadow-xl" style="min-height:56px;">
+
+
+    <!-- LEFT: ALICE Logo (SVG inline) -->
+    <div class="flex items-center gap-3">
+      <svg width="148" height="40" viewBox="0 0 148 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="ALICE logo">
+        <!-- Icon: green C-arc -->
+        <path d="M20 6 A14 14 0 1 0 20 34" stroke="#22c55e" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+        <!-- DNA helix spine -->
+        <line x1="20" y1="8" x2="20" y2="32" stroke="#3b82f6" stroke-width="2" stroke-linecap="round"/>
+        <!-- DNA rungs -->
+        <line x1="16" y1="13" x2="24" y2="13" stroke="#3b82f6" stroke-width="1.6" stroke-linecap="round"/>
+        <line x1="17" y1="17" x2="23" y2="17" stroke="#3b82f6" stroke-width="1.6" stroke-linecap="round"/>
+        <line x1="16" y1="21" x2="24" y2="21" stroke="#3b82f6" stroke-width="1.6" stroke-linecap="round"/>
+        <line x1="17" y1="25" x2="23" y2="25" stroke="#3b82f6" stroke-width="1.6" stroke-linecap="round"/>
+        <!-- Capsule/pill at top -->
+        <rect x="16.5" y="4" width="7" height="5" rx="2.5" fill="#3b82f6"/>
+        <!-- Thin vertical divider -->
+        <line x1="36" y1="8" x2="36" y2="32" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
+        <!-- Wordmark: alice -->
+        <text x="42" y="24" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700" fill="#ffffff" letter-spacing="-0.3">alice</text>
+        <!-- Tagline -->
+        <text x="42" y="33" font-family="system-ui, -apple-system, sans-serif" font-size="7" font-weight="500" fill="#93c5fd" letter-spacing="1.2">AI PHARMACY WORKFLOW</text>
+      </svg>
+
+
+      <div class="nav-divider"></div>
+
+
+      <!-- Live status -->
+      <div class="flex items-center gap-2 text-xs text-blue-200 pl-1">
+        <div class="w-2 h-2 rounded-full bg-green-400 pulse-dot"></div>
+        <span>Live &nbsp;·&nbsp; Howard University Hospital Pharmacy</span>
+      </div>
+    </div>
+
+
+    <!-- RIGHT: ODHAi Logo (SVG inline) + clock + avatar -->
+    <div class="flex items-center gap-4">
+      <div class="text-xs text-blue-300" id="clock"></div>
+
+
+      <div class="nav-divider"></div>
+
+
+      <!-- ODHAi Logo -->
+      <svg width="110" height="36" viewBox="0 0 110 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="ODHAi logo">
+        <defs>
+          <linearGradient id="odh-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#38bdf8"/>
+            <stop offset="100%" stop-color="#a855f7"/>
+          </linearGradient>
+        </defs>
+        <!-- Gradient circle -->
+        <circle cx="18" cy="18" r="14" fill="url(#odh-grad)" opacity="0.9"/>
+        <!-- Human silhouette: head -->
+        <circle cx="18" cy="13" r="3.2" fill="white" opacity="0.92"/>
+        <!-- Human silhouette: body -->
+        <path d="M12 26 Q12 20 18 20 Q24 20 24 26" fill="white" opacity="0.92"/>
+        <!-- Circuit nodes top-right -->
+        <circle cx="28" cy="8" r="1.5" fill="#a855f7" opacity="0.8"/>
+        <circle cx="33" cy="5" r="1" fill="#38bdf8" opacity="0.7"/>
+        <line x1="28" y1="8" x2="33" y2="5" stroke="#a855f7" stroke-width="1" opacity="0.7"/>
+        <line x1="26" y1="10" x2="28" y2="8" stroke="#38bdf8" stroke-width="1" opacity="0.6"/>
+        <circle cx="30" cy="12" r="1" fill="#38bdf8" opacity="0.6"/>
+        <line x1="28" y1="8" x2="30" y2="12" stroke="#38bdf8" stroke-width="1" opacity="0.5"/>
+        <!-- Wordmark: ODHAi -->
+        <text x="38" y="21" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="800" fill="#ffffff" letter-spacing="0.5">ODHA</text>
+        <!-- Styled i with gradient dot -->
+        <text x="90" y="21" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="800" fill="#ffffff">i</text>
+        <circle cx="93" cy="9" r="2" fill="url(#odh-grad)"/>
+        <!-- Subtitle -->
+        <text x="38" y="30" font-family="system-ui, -apple-system, sans-serif" font-size="5.5" font-weight="400" fill="#bfdbfe" letter-spacing="0.4">OncoVanta Digital Health &amp; Automation</text>
+      </svg>
+
+
+      <div class="nav-divider"></div>
+      <div class="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center text-xs font-semibold">MD</div>
+    </div>
+  </nav>
+
+
+  <!-- Alert Banner -->
+  <div id="alert-banner" class="bg-red-50 border-b border-red-200 px-6 py-2 flex items-center justify-between alert-banner">
+    <div class="flex items-center gap-2 text-red-700 text-sm">
+      <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+      <span><strong>Active Alert:</strong> IV Antibiotic queue delayed 27 min above baseline — 3 critical orders pending</span>
+    </div>
+    <button onclick="document.getElementById('alert-banner').style.display='none'" class="text-red-400 hover:text-red-600">
+      <i data-lucide="x" class="w-4 h-4"></i>
+    </button>
+  </div>
+
+
+  <!-- ═══════════════════════════════════════════════════════════
+       MAIN CONTENT
+  ════════════════════════════════════════════════════════════ -->
+  <div class="p-6 max-w-screen-xl mx-auto">
+
+
+    <!-- KPI Strip -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+      <div class="stat-card bg-white rounded-xl p-4 border border-slate-200 stagger">
+        <div class="flex items-start justify-between">
+          <div>
+            <div class="text-xs text-slate-500 uppercase tracking-wide mb-1">Pending Verifications</div>
+            <div class="text-3xl font-bold text-slate-800">24</div>
+            <div class="text-xs text-amber-600 mt-1 flex items-center gap-1">
+              <i data-lucide="trending-up" class="w-3 h-3"></i> +6 above baseline
+            </div>
+          </div>
+          <div class="w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center">
+            <i data-lucide="clipboard-list" class="w-5 h-5 text-blue-600"></i>
+          </div>
+        </div>
+      </div>
+      <div class="stat-card bg-white rounded-xl p-4 border border-slate-200 stagger">
+        <div class="flex items-start justify-between">
+          <div>
+            <div class="text-xs text-slate-500 uppercase tracking-wide mb-1">Critical Orders</div>
+            <div class="text-3xl font-bold text-red-600">3</div>
+            <div class="text-xs text-red-600 mt-1 flex items-center gap-1">
+              <i data-lucide="alert-circle" class="w-3 h-3"></i> Requires immediate action
+            </div>
+          </div>
+          <div class="w-10 h-10 bg-red-50 rounded-lg flex items-center justify-center">
+            <i data-lucide="shield-alert" class="w-5 h-5 text-red-500"></i>
+          </div>
+        </div>
+      </div>
+      <div class="stat-card bg-white rounded-xl p-4 border border-slate-200 stagger">
+        <div class="flex items-start justify-between">
+          <div>
+            <div class="text-xs text-slate-500 uppercase tracking-wide mb-1">Avg. Turnaround</div>
+            <div class="text-3xl font-bold text-slate-800">18<span class="text-lg font-normal text-slate-500">m</span></div>
+            <div class="text-xs text-amber-600 mt-1 flex items-center gap-1">
+              <i data-lucide="trending-up" class="w-3 h-3"></i> +4m vs. 7-day avg
+            </div>
+          </div>
+          <div class="w-10 h-10 bg-amber-50 rounded-lg flex items-center justify-center">
+            <i data-lucide="timer" class="w-5 h-5 text-amber-500"></i>
+          </div>
+        </div>
+      </div>
+      <div class="stat-card bg-white rounded-xl p-4 border border-slate-200 stagger">
+        <div class="flex items-start justify-between">
+          <div>
+            <div class="text-xs text-slate-500 uppercase tracking-wide mb-1">Staff on Shift</div>
+            <div class="text-3xl font-bold text-slate-800">4</div>
+            <div class="text-xs text-slate-500 mt-1 flex items-center gap-1">
+              <i data-lucide="users" class="w-3 h-3"></i> 2 pharmacists · 2 techs
+            </div>
+          </div>
+          <div class="w-10 h-10 bg-green-50 rounded-lg flex items-center justify-center">
+            <i data-lucide="users" class="w-5 h-5 text-green-600"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- Main Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+
+      <!-- Left: Queue + Chart -->
+      <div class="lg:col-span-2 space-y-6">
+
+
+        <!-- Verification Queue -->
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden stagger">
+          <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+            <div class="flex items-center gap-2">
+              <i data-lucide="list-ordered" class="w-5 h-5 text-blue-600"></i>
+              <span class="font-semibold text-slate-800">Verification Queue</span>
+              <span class="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">24 pending</span>
+            </div>
+            <div class="flex gap-1">
+              <button onclick="filterQueue('all')" id="tab-all" class="tab-active text-xs px-3 py-1 rounded-lg transition-all">All</button>
+              <button onclick="filterQueue('critical')" id="tab-critical" class="tab-inactive text-xs px-3 py-1 rounded-lg transition-all">Critical</button>
+              <button onclick="filterQueue('high')" id="tab-high" class="tab-inactive text-xs px-3 py-1 rounded-lg transition-all">High</button>
+              <button onclick="filterQueue('normal')" id="tab-normal" class="tab-inactive text-xs px-3 py-1 rounded-lg transition-all">Normal</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="bg-slate-50 text-xs text-slate-500 uppercase tracking-wide">
+                  <th class="px-5 py-3 text-left">Order</th>
+                  <th class="px-4 py-3 text-left">Medication</th>
+                  <th class="px-4 py-3 text-left">Patient Unit</th>
+                  <th class="px-4 py-3 text-left">Wait Time</th>
+                  <th class="px-4 py-3 text-left">Priority</th>
+                  <th class="px-4 py-3 text-left">Status</th>
+                </tr>
+              </thead>
+              <tbody id="queue-body"></tbody>
+            </table>
+          </div>
+          <div class="px-5 py-3 border-t border-slate-100 text-xs text-slate-400 flex items-center justify-between">
+            <span>Showing top orders · sorted by priority</span>
+            <span class="text-blue-600 cursor-pointer hover:underline">View all 24 →</span>
+          </div>
+        </div>
+
+
+        <!-- Turnaround Chart -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 stagger">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2">
+              <i data-lucide="activity" class="w-5 h-5 text-blue-600"></i>
+              <span class="font-semibold text-slate-800">Turnaround Time Trends</span>
+            </div>
+            <span class="text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded">Last 8 hours</span>
+          </div>
+          <canvas id="turnaroundChart" height="110"></canvas>
+        </div>
+
+
+        <!-- Exception Pattern Analysis -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 stagger">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2">
+              <i data-lucide="bar-chart-2" class="w-5 h-5 text-blue-600"></i>
+              <span class="font-semibold text-slate-800">Exception Pattern Analysis</span>
+            </div>
+            <span class="text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded">This shift</span>
+          </div>
+          <canvas id="exceptionChart" height="90"></canvas>
+        </div>
+
+
+      </div>
+
+
+      <!-- Right Column -->
+      <div class="space-y-6">
+
+
+        <!-- Bottleneck Alerts -->
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden stagger">
+          <div class="flex items-center gap-2 px-5 py-4 border-b border-slate-100">
+            <i data-lucide="zap" class="w-5 h-5 text-amber-500"></i>
+            <span class="font-semibold text-slate-800">Bottleneck Alerts</span>
+            <span class="ml-auto text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-full">4 active</span>
+          </div>
+          <div class="p-4 space-y-3">
+            <div class="bg-red-50 border border-red-200 rounded-lg p-3">
+              <div class="text-xs font-semibold text-red-700 mb-1 flex items-center gap-1">
+                <i data-lucide="alert-triangle" class="w-3 h-3"></i> CRITICAL
+              </div>
+              <div class="text-sm text-red-800">IV Antibiotic queue: 27 min above baseline</div>
+              <div class="text-xs text-red-500 mt-1">3 orders affected · ICU &amp; Med-Surg</div>
+            </div>
+            <div class="bg-amber-50 border border-amber-200 rounded-lg p-3">
+              <div class="text-xs font-semibold text-amber-700 mb-1 flex items-center gap-1">
+                <i data-lucide="clock" class="w-3 h-3"></i> HIGH
+              </div>
+              <div class="text-sm text-amber-800">Oncology verification queue congested</div>
+              <div class="text-xs text-amber-500 mt-1">5 orders · avg wait 22 min</div>
+            </div>
+            <div class="bg-amber-50 border border-amber-200 rounded-lg p-3">
+              <div class="text-xs font-semibold text-amber-700 mb-1 flex items-center gap-1">
+                <i data-lucide="package" class="w-3 h-3"></i> INVENTORY
+              </div>
+              <div class="text-sm text-amber-800">Vancomycin 1g: Low stock warning</div>
+              <div class="text-xs text-amber-500 mt-1">4 units remaining · reorder triggered</div>
+            </div>
+            <div class="bg-blue-50 border border-blue-200 rounded-lg p-3">
+              <div class="text-xs font-semibold text-blue-700 mb-1 flex items-center gap-1">
+                <i data-lucide="info" class="w-3 h-3"></i> INFO
+              </div>
+              <div class="text-sm text-blue-800">Shift handoff in 45 minutes</div>
+              <div class="text-xs text-blue-500 mt-1">12 open verifications to transition</div>
+            </div>
+          </div>
+        </div>
+
+
+        <!-- Shift Load -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 stagger">
+          <div class="flex items-center gap-2 mb-4">
+            <i data-lucide="users" class="w-5 h-5 text-blue-600"></i>
+            <span class="font-semibold text-slate-800">Shift Load</span>
+          </div>
+          <div class="space-y-3">
+            <div>
+              <div class="flex justify-between text-xs text-slate-600 mb-1">
+                <span>Dr. M. Davis <span class="text-slate-400">(Clinical Ph.)</span></span>
+                <span class="text-amber-600 font-semibold">High</span>
+              </div>
+              <div class="w-full bg-slate-100 rounded-full h-2">
+                <div class="bg-amber-500 h-2 rounded-full transition-all duration-700" style="width:82%"></div>
+              </div>
+              <div class="text-xs text-slate-400 mt-0.5">9 active orders</div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs text-slate-600 mb-1">
+                <span>P. Nguyen <span class="text-slate-400">(Staff Ph.)</span></span>
+                <span class="text-green-600 font-semibold">Normal</span>
+              </div>
+              <div class="w-full bg-slate-100 rounded-full h-2">
+                <div class="bg-green-500 h-2 rounded-full transition-all duration-700" style="width:45%"></div>
+              </div>
+              <div class="text-xs text-slate-400 mt-0.5">5 active orders</div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs text-slate-600 mb-1">
+                <span>T. Robinson <span class="text-slate-400">(Tech)</span></span>
+                <span class="text-green-600 font-semibold">Normal</span>
+              </div>
+              <div class="w-full bg-slate-100 rounded-full h-2">
+                <div class="bg-green-500 h-2 rounded-full transition-all duration-700" style="width:38%"></div>
+              </div>
+              <div class="text-xs text-slate-400 mt-0.5">4 active orders</div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs text-slate-600 mb-1">
+                <span>A. Patel <span class="text-slate-400">(Tech)</span></span>
+                <span class="text-red-600 font-semibold">Overloaded</span>
+              </div>
+              <div class="w-full bg-slate-100 rounded-full h-2">
+                <div class="bg-red-500 h-2 rounded-full transition-all duration-700" style="width:94%"></div>
+              </div>
+              <div class="text-xs text-slate-400 mt-0.5">6 active orders · redistribution suggested</div>
+            </div>
+          </div>
+          <div class="mt-4 bg-blue-50 rounded-lg p-3 text-xs text-blue-700 flex items-start gap-2">
+            <i data-lucide="lightbulb" class="w-4 h-4 mt-0.5 flex-shrink-0 text-blue-500"></i>
+            <span><strong>ALICE suggests:</strong> Redistribute 2 standard orders from A. Patel to P. Nguyen to rebalance shift load.</span>
+          </div>
+        </div>
+
+
+        <!-- Inventory Exceptions -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 stagger">
+          <div class="flex items-center gap-2 mb-4">
+            <i data-lucide="package" class="w-5 h-5 text-blue-600"></i>
+            <span class="font-semibold text-slate-800">Inventory Exceptions</span>
+          </div>
+          <div class="space-y-2 text-sm">
+            <div class="flex items-center justify-between py-2 border-b border-slate-50">
+              <span class="text-slate-700">Vancomycin 1g IV</span>
+              <span class="badge-critical text-xs px-2 py-0.5 rounded-full font-medium">4 units</span>
+            </div>
+            <div class="flex items-center justify-between py-2 border-b border-slate-50">
+              <span class="text-slate-700">Heparin 5000u/mL</span>
+              <span class="badge-high text-xs px-2 py-0.5 rounded-full font-medium">11 units</span>
+            </div>
+            <div class="flex items-center justify-between py-2 border-b border-slate-50">
+              <span class="text-slate-700">Morphine 4mg/2mL</span>
+              <span class="badge-high text-xs px-2 py-0.5 rounded-full font-medium">8 units</span>
+            </div>
+            <div class="flex items-center justify-between py-2">
+              <span class="text-slate-700">NS 0.9% 1000mL</span>
+              <span class="badge-normal text-xs px-2 py-0.5 rounded-full">Adequate</span>
+            </div>
+          </div>
+        </div>
+
+
+      </div>
+    </div>
+
+
+    <!-- Footer -->
+    <div class="mt-6 text-center text-xs text-slate-400 pb-2">
+      ALICE Phase 1 &nbsp;·&nbsp; Pharmacy Workflow Intelligence &nbsp;·&nbsp; Shadow Mode Only &nbsp;·&nbsp; No PHI Stored &nbsp;·&nbsp; Pharmacist Remains Sole Decision-Maker &nbsp;·&nbsp; ODHAi / Aether Intelligence © 2026
+    </div>
+
+
+  </div>
+
+
+  <script>
+    // ── Live clock ──────────────────────────────────────────────
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clock').textContent =
+        now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+
+    // ── Queue Data ──────────────────────────────────────────────
+    const allOrders = [
+      { id: 'ORD-214', med: 'Vancomycin 1g IV',       unit: 'ICU-3',    wait: '31 min', priority: 'critical', status: 'Awaiting Verify'  },
+      { id: 'ORD-221', med: 'Heparin 5000u/mL',       unit: 'Cardiac',  wait: '27 min', priority: 'critical', status: 'Awaiting Verify'  },
+      { id: 'ORD-208', med: 'Morphine 4mg IV',         unit: 'Onco-2',   wait: '24 min', priority: 'critical', status: 'Exception Flagged'},
+      { id: 'ORD-231', med: 'Metoprolol 50mg PO',      unit: 'Med-Surg', wait: '18 min', priority: 'high',     status: 'In Review'       },
+      { id: 'ORD-217', med: 'Piperacillin/Tazobactam', unit: 'ED Bay 4', wait: '16 min', priority: 'high',     status: 'Awaiting Verify'  },
+      { id: 'ORD-225', med: 'Ondansetron 4mg IV',      unit: 'Onco-1',   wait: '12 min', priority: 'high',     status: 'Awaiting Verify'  },
+      { id: 'ORD-233', med: 'Lisinopril 10mg PO',      unit: 'Med-Surg', wait: '8 min',  priority: 'normal',   status: 'In Queue'        },
+      { id: 'ORD-240', med: 'Atorvastatin 40mg',       unit: 'Cardio',   wait: '5 min',  priority: 'normal',   status: 'In Queue'        },
+    ];
+
+
+    function priorityBadge(p) {
+      if (p === 'critical') return '<span class="badge-critical text-xs px-2 py-0.5 rounded-full font-semibold">Critical</span>';
+      if (p === 'high')     return '<span class="badge-high text-xs px-2 py-0.5 rounded-full font-semibold">High</span>';
+      return '<span class="badge-normal text-xs px-2 py-0.5 rounded-full">Normal</span>';
+    }
+
+
+    function statusBadge(s) {
+      if (s === 'Exception Flagged') return `<span class="badge-critical text-xs px-2 py-0.5 rounded-full">${s}</span>`;
+      if (s === 'In Review')         return `<span class="badge-pending text-xs px-2 py-0.5 rounded-full">${s}</span>`;
+      if (s === 'Awaiting Verify')   return `<span class="text-xs text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">${s}</span>`;
+      return `<span class="text-xs text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">${s}</span>`;
+    }
+
+
+    function renderQueue(filter) {
+      const filtered = filter === 'all' ? allOrders : allOrders.filter(o => o.priority === filter);
+      document.getElementById('queue-body').innerHTML = filtered.map(o => `
+        <tr class="queue-row border-b border-slate-50 cursor-pointer">
+          <td class="px-5 py-3 font-mono text-xs text-blue-600 font-semibold">${o.id}</td>
+          <td class="px-4 py-3 text-slate-700">${o.med}</td>
+          <td class="px-4 py-3 text-slate-500 text-xs">${o.unit}</td>
+          <td class="px-4 py-3 text-xs ${o.priority === 'critical' ? 'text-red-600 font-semibold' : o.priority === 'high' ? 'text-amber-600 font-semibold' : 'text-slate-500'}">${o.wait}</td>
+          <td class="px-4 py-3">${priorityBadge(o.priority)}</td>
+          <td class="px-4 py-3">${statusBadge(o.status)}</td>
+        </tr>
+      `).join('');
+    }
+
+
+    function filterQueue(filter) {
+      ['all','critical','high','normal'].forEach(t => {
+        const el = document.getElementById(`tab-${t}`);
+        el.className = el.className
+          .replace('tab-active','').replace('tab-inactive','').trim();
+        el.className += ' ' + (t === filter ? 'tab-active' : 'tab-inactive') + ' text-xs px-3 py-1 rounded-lg transition-all';
+      });
+      renderQueue(filter);
+    }
+    renderQueue('all');
+
+
+    // ── Turnaround Chart ────────────────────────────────────────
+    new Chart(document.getElementById('turnaroundChart').getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: ['06:00','07:00','08:00','09:00','10:00','11:00','12:00','13:00'],
+        datasets: [
+          {
+            label: 'Actual (min)',
+            data: [12, 13, 14, 15, 17, 20, 19, 18],
+            borderColor: '#1e40af',
+            backgroundColor: 'rgba(30,64,175,0.08)',
+            fill: true, tension: 0.4,
+            pointBackgroundColor: '#1e40af', pointRadius: 4,
+          },
+          {
+            label: '7-Day Avg (min)',
+            data: [13, 13, 13, 14, 14, 14, 14, 14],
+            borderColor: '#94a3b8', borderDash: [5,5],
+            fill: false, tension: 0.4, pointRadius: 0,
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { position: 'bottom', labels: { font: { size: 11 }, color: '#64748b' } },
+          tooltip: { mode: 'index', intersect: false }
+        },
+        scales: {
+          y: { min: 8, max: 25, grid: { color: '#f1f5f9' },
+               ticks: { color: '#94a3b8', font: { size: 11 }, callback: v => v + 'm' } },
+          x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 11 } } }
+        }
+      }
+    });
+
+
+    // ── Exception Pattern Chart ─────────────────────────────────
+    new Chart(document.getElementById('exceptionChart').getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: ['Inventory Low', 'Delayed Verify', 'Queue Overload', 'Scan Mismatch', 'Staff Gap'],
+        datasets: [{
+          label: 'Exceptions This Shift',
+          data: [4, 7, 5, 2, 3],
+          backgroundColor: ['#fca5a5','#fde68a','#fca5a5','#bfdbfe','#fde68a'],
+          borderColor:      ['#dc2626','#d97706','#dc2626','#3b82f6','#d97706'],
+          borderWidth: 1.5, borderRadius: 4,
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false }, tooltip: { mode: 'index' } },
+        scales: {
+          y: { beginAtZero: true, grid: { color: '#f1f5f9' },
+               ticks: { color: '#94a3b8', font: { size: 10 }, stepSize: 2 } },
+          x: { grid: { display: false }, ticks: { color: '#64748b', font: { size: 10 } } }
+        }
+      }
+    });
+
+
+    // ── Init icons ──────────────────────────────────────────────
+    lucide.createIcons();
+  </script>
+</body>
+</html>
